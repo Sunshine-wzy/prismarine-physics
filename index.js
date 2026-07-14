@@ -4,6 +4,15 @@ const math = require('./lib/math')
 const features = require('./lib/features')
 const attribute = require('./lib/attribute')
 
+// Minecraft 1.21.11+ rejects some movement at exact block boundaries that
+// 1.21.10 accepted. Shrinking the server-side player scale to 0.9999999 is a
+// known workaround. Since client physics cannot change the server hitbox, keep
+// the equivalent clearance by expanding horizontal block collisions instead.
+const lastProtocolWithoutBlockCollisionMargin = 773 // Minecraft 1.21.10
+const playerScaleWorkaround = 0.9999999
+const defaultPlayerHalfWidth = 0.3
+const scaledPlayerClearance = defaultPlayerHalfWidth * (1 - playerScaleWorkaround)
+
 function makeSupportFeature (mcData) {
   return feature => features.some(({ name, versions }) => name === feature && versions.includes(mcData.version.majorVersion))
 }
@@ -73,8 +82,9 @@ function Physics (mcData, world) {
     honeyblockJumpSpeed: 0.4,
     ladderMaxSpeed: 0.15,
     ladderClimbSpeed: 0.2,
-    playerHalfWidth: 0.3,
+    playerHalfWidth: defaultPlayerHalfWidth,
     playerHeight: 1.8,
+    blockCollisionMargin: mcData.version.version > lastProtocolWithoutBlockCollisionMargin ? scaledPlayerClearance : 0,
     waterInertia: 0.8,
     lavaInertia: 0.5,
     liquidAcceleration: 0.02,
@@ -131,7 +141,15 @@ function Physics (mcData, world) {
           if (block) {
             const blockPos = block.position
             for (const shape of block.shapes) {
-              const blockBB = new AABB(shape[0], shape[1], shape[2], shape[3], shape[4], shape[5])
+              const margin = physics.blockCollisionMargin
+              const blockBB = new AABB(
+                shape[0] - margin,
+                shape[1],
+                shape[2] - margin,
+                shape[3] + margin,
+                shape[4],
+                shape[5] + margin
+              )
               blockBB.offset(blockPos.x, blockPos.y, blockPos.z)
               surroundingBBs.push(blockBB)
             }
