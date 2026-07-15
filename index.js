@@ -3,6 +3,7 @@ const AABB = require('./lib/aabb')
 const math = require('./lib/math')
 const features = require('./lib/features')
 const attribute = require('./lib/attribute')
+const { createJavaMath } = require('./lib/javaMath')
 
 function makeSupportFeature (mcData) {
   return feature => features.some(({ name, versions }) => name === feature && versions.includes(mcData.version.majorVersion))
@@ -10,6 +11,7 @@ function makeSupportFeature (mcData) {
 
 function Physics (mcData, world) {
   const supportFeature = makeSupportFeature(mcData)
+  const javaMath = createJavaMath(mcData)
   const blocksByName = mcData.blocksByName
 
   // Block Slipperiness
@@ -426,9 +428,7 @@ function Physics (mcData, world) {
     strafe *= speed
     forward *= speed
 
-    const yaw = Math.PI - entity.yaw
-    const sin = Math.sin(yaw)
-    const cos = Math.cos(yaw)
+    const { sin, cos } = javaMath.movementDirection(entity.yaw)
 
     const vel = entity.vel
     vel.x -= strafe * cos + forward * sin
@@ -729,9 +729,9 @@ function Physics (mcData, world) {
           vel.y += 0.1 * entity.jumpBoost
         }
         if (entity.control.sprint) {
-          const yaw = Math.PI - entity.yaw
-          vel.x -= Math.sin(yaw) * 0.2
-          vel.z += Math.cos(yaw) * 0.2
+          const { sin, cos } = javaMath.movementDirection(entity.yaw)
+          vel.x -= sin * 0.2
+          vel.z += cos * 0.2
         }
         entity.jumpTicks = physics.autojumpCooldown
       }
